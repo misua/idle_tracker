@@ -1,0 +1,33 @@
+version: '3.8'
+
+services:
+  idle-tracker:
+    build: .
+    container_name: idle-tracker-service
+    restart: unless-stopped
+    
+    # Share X11 socket for screen access
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix:ro
+      - ./screenshots:/app/screenshots
+      - ./idle_report.html:/app/idle_report.html
+    
+    # Network configuration
+    ports:
+      - "8080:8080"
+    
+    # Environment variables
+    environment:
+      - DISPLAY=${DISPLAY}
+      - IDLE_THRESHOLD=${IDLE_THRESHOLD:-60}
+      - CHECK_INTERVAL=${CHECK_INTERVAL:-5}
+      - ENABLE_SCREENSHOTS=${ENABLE_SCREENSHOTS:-true}
+      - SCREENSHOT_FORMAT=${SCREENSHOT_FORMAT:-png}
+      - MAX_SCREENSHOTS=${MAX_SCREENSHOTS:-100}
+    
+    # Security - allow X11 access
+    network_mode: host
+    
+    # Grant access to X server
+    security_opt:
+      - seccomp:unconfined

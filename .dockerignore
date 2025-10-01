@@ -1,0 +1,36 @@
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Virtual environments
+idle-test/
+venv/
+env/
+ENV/
+
+# IDE
+.vscode/
+.idea/
+
+# Git
+.git/
+.gitignore
+
+# Documentation
+*.md
+!README*.md
+
+# Output files (will be mounted as volumes)
+screenshots/
+idle_report.html
+
+# Test files
+test_*.py
+debug_*.py
+
+# Other
+.env
+.env.example

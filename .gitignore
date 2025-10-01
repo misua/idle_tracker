@@ -1,0 +1,68 @@
+# Task management and IDE folders
+.taskmaster/
+.windsurf/
+tasks/
+
+# Python cache and bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Virtual environments
+idle-test/
+venv/
+env/
+ENV/
+.venv/
+
+# Distribution / packaging
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+dev-debug.log
+
+# Dependency directories
+node_modules/
+
+# Environment variables
+.env
+.env.local
+
+# IDE and Editor directories
+.idea/
+.vscode/
+.windsurf/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+*.swp
+*~
+
+# OS specific
+.DS_Store
+Thumbs.db
+
+# Project specific - Generated files
+screenshots/
+idle_report.html
+*.html
+
+# Test and debug files
+test_*.py
+debug_*.py
+
+# Docker volumes and temporary files
+.docker/
+docker-compose.override.yml
