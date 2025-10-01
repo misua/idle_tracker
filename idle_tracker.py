@@ -25,6 +25,12 @@ import os
 import platform
 # Import signal module for graceful shutdown handling
 import signal
+# Import getpass module for username detection
+import getpass
+# Import threading module for continuous screenshot capture
+import threading
+# Import json module for encoding screenshot data
+import json
 
 # Import screenshot libraries at module level
 try:
@@ -63,11 +69,14 @@ class IdleTimeTracker:
     
     # Constructor method to initialize the tracker with default values
     def __init__(self, check_interval=5, idle_threshold=60, enable_screenshots=False, 
-                 screenshot_format='png', screenshot_quality=85, max_screenshots=100):
+                 screenshot_format='png', screenshot_quality=85, max_screenshots=100,
+                 screenshot_interval=20):
         # Store the interval (in seconds) between idle checks
         self.check_interval = check_interval
         # Store the threshold (in seconds) to consider system as idle
         self.idle_threshold = idle_threshold
+        # Detect and store the current username
+        self.username = self._get_username()
         # Initialize an empty list to store idle time records
         self.idle_records = []
         # Store the current idle session start time (None when not idle)
@@ -84,6 +93,12 @@ class IdleTimeTracker:
         self.total_idle_time = 0
         # Store the last update time for calculating time differences
         self.last_update = time.time()
+        # Store the interval between screenshots during idle (in seconds)
+        self.screenshot_interval = screenshot_interval
+        # Initialize screenshot timer to None
+        self.screenshot_timer = None
+        # List to store all screenshots for current session
+        self.current_screenshots = []
         
         # Screenshot configuration options
         # Flag to enable/disable screenshot capture (default: False for privacy)
@@ -115,6 +130,95 @@ class IdleTimeTracker:
                 self.enable_screenshots = False
                 # Print message that screenshots are disabled
                 print(f"   Screenshots disabled due to directory creation error")
+    
+    # Method to get the current username with environment variable override support
+    def _get_username(self):
+        """Get the current username, checking environment variable first"""
+        # Check for USERNAME environment variable override first
+        username = os.getenv('USERNAME')
+        if username:
+            return username
+        
+        # Try getpass.getuser() (most reliable cross-platform method)
+        try:
+            return getpass.getuser()
+        except Exception:
+            pass
+        
+        # Fall back to os.getlogin() if getpass fails
+        try:
+            return os.getlogin()
+        except Exception:
+            pass
+        
+        # If all methods fail, return a default value
+        return "unknown_user"
+    
+    # Method to generate a unique session ID based on timestamp
+    def _generate_session_id(self):
+        """Generate a unique session ID in format session_YYYYMMDD_HHMMSS"""
+        timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+        return f"session_{timestamp}"
+    
+    # Method to get the screenshot directory path for current user and session
+    def _get_screenshot_path(self):
+        """Get the screenshot directory path: screenshots/{username}/session_{timestamp}/"""
+        # Create base screenshots directory if it doesn't exist
+        if not os.path.exists('screenshots'):
+            os.makedirs('screenshots')
+        
+        # Create user-specific directory
+        user_dir = os.path.join('screenshots', self.username)
+        if not os.path.exists(user_dir):
+            os.makedirs(user_dir)
+        
+        # Generate session ID if not already set for current idle session
+        if not hasattr(self, 'current_session_id') or self.current_session_id is None:
+            self.current_session_id = self._generate_session_id()
+        
+        # Create session-specific directory
+        session_dir = os.path.join(user_dir, self.current_session_id)
+        if not os.path.exists(session_dir):
+            os.makedirs(session_dir)
+        
+        return session_dir
+    
+    # Method to start continuous screenshot capture timer
+    def _start_screenshot_timer(self):
+        """Start timer to capture screenshots every N seconds during idle"""
+        if not self.enable_screenshots:
+            return
+        
+        # Cancel any existing timer
+        self._cancel_screenshot_timer()
+        
+        # Create new timer for next screenshot
+        self.screenshot_timer = threading.Timer(
+            self.screenshot_interval,
+            self._screenshot_timer_callback
+        )
+        self.screenshot_timer.daemon = True  # Allow program to exit
+        self.screenshot_timer.start()
+    
+    # Method called by timer to capture screenshot
+    def _screenshot_timer_callback(self):
+        """Callback function executed by screenshot timer"""
+        # Capture screenshot
+        screenshot_path = self.capture_screenshot()
+        if screenshot_path:
+            self.current_screenshots.append(screenshot_path)
+            print(f"   📸 Screenshot saved: {os.path.basename(screenshot_path)}")
+        
+        # Schedule next screenshot if still idle
+        if self.current_idle_start is not None:
+            self._start_screenshot_timer()
+    
+    # Method to cancel screenshot timer
+    def _cancel_screenshot_timer(self):
+        """Cancel the screenshot timer if it exists"""
+        if self.screenshot_timer is not None:
+            self.screenshot_timer.cancel()
+            self.screenshot_timer = None
     
     # Method to get the current system idle time in seconds (cross-platform)
     def get_idle_time(self):
@@ -167,12 +271,15 @@ class IdleTimeTracker:
             # Return None if screenshots are disabled
             return None
         
+        # Get the user and session-specific screenshot directory
+        screenshot_dir = self._get_screenshot_path()
+        
         # Generate timestamp for filename (YYYYMMDD_HHMMSS format)
         timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
-        # Create filename with timestamp and format extension
-        filename = f'idle_{timestamp}.{self.screenshot_format}'
+        # Create filename with timestamp and format extension (no 'idle_' prefix)
+        filename = f'{timestamp}.{self.screenshot_format}'
         # Create full filepath by joining directory and filename
-        filepath = os.path.join(self.screenshots_dir, filename)
+        filepath = os.path.join(screenshot_dir, filename)
         
         # Try using mss library first (preferred for performance)
         if HAS_MSS:
@@ -335,24 +442,27 @@ class IdleTimeTracker:
                 if self.current_idle_start is None:
                     # Record the start time of the idle session
                     self.current_idle_start = datetime.now()
+                    # Generate new session ID for this idle period
+                    self.current_session_id = self._generate_session_id()
                     # Print a message indicating idle session has started
                     print(f"[{self.current_idle_start.strftime('%H:%M:%S')}] Idle session started")
                     
-                    # Capture screenshot if enabled
+                    # Reset screenshots list for new session
+                    self.current_screenshots = []
+                    
+                    # Capture initial screenshot if enabled
                     if self.enable_screenshots:
                         # Call capture_screenshot method to take screenshot
                         screenshot_path = self.capture_screenshot()
                         # Store screenshot path for this idle session
-                        self.current_screenshot = screenshot_path
-                        # Print confirmation if screenshot was captured
                         if screenshot_path:
+                            self.current_screenshots.append(screenshot_path)
                             # Print success message with filename
                             print(f"   📸 Screenshot saved: {os.path.basename(screenshot_path)}")
                         # Call cleanup to remove old screenshots if needed
                         self.cleanup_screenshots()
-                    else:
-                        # Set screenshot path to None if screenshots disabled
-                        self.current_screenshot = None
+                        # Start continuous screenshot timer
+                        self._start_screenshot_timer()
             # Handle the case when system is active
             else:
                 # Add elapsed time to total active time
@@ -363,21 +473,28 @@ class IdleTimeTracker:
                     idle_end = datetime.now()
                     # Calculate the total duration of the idle session
                     idle_duration = (idle_end - self.current_idle_start).total_seconds()
+                    # Cancel screenshot timer
+                    self._cancel_screenshot_timer()
+                    
                     # Create a dictionary record with idle session details
                     record = {
+                        'user': self.username,              # Username
+                        'session_id': self.current_session_id,  # Session ID
                         'start': self.current_idle_start,  # Start timestamp
                         'end': idle_end,                    # End timestamp
                         'duration': idle_duration,          # Duration in seconds
-                        'screenshot': getattr(self, 'current_screenshot', None)  # Screenshot path (if captured)
+                        'screenshots': self.current_screenshots.copy()  # List of screenshot paths
                     }
                     # Add the record to the list of idle records
                     self.idle_records.append(record)
                     # Print a message with idle session details
-                    print(f"[{idle_end.strftime('%H:%M:%S')}] Idle session ended - Duration: {idle_duration:.1f}s")
+                    print(f"[{idle_end.strftime('%H:%M:%S')}] Idle session ended - Duration: {idle_duration:.1f}s (Screenshots: {len(self.current_screenshots)})")
                     # Reset the current idle start time to None
                     self.current_idle_start = None
-                    # Reset the current screenshot path to None
-                    self.current_screenshot = None
+                    # Reset the screenshots list
+                    self.current_screenshots = []
+                    # Reset the current session ID to None
+                    self.current_session_id = None
             
             # Update the last update time
             self.last_update = current_time
@@ -398,16 +515,20 @@ class IdleTimeTracker:
         
         # Handle the case where monitoring ends during an idle session
         if self.current_idle_start is not None:
+            # Cancel screenshot timer
+            self._cancel_screenshot_timer()
             # Record the end time as the current time
             idle_end = datetime.now()
             # Calculate the duration of the incomplete idle session
             idle_duration = (idle_end - self.current_idle_start).total_seconds()
             # Create a record for the incomplete idle session
             record = {
+                'user': self.username,
+                'session_id': self.current_session_id,
                 'start': self.current_idle_start,
                 'end': idle_end,
                 'duration': idle_duration,
-                'screenshot': getattr(self, 'current_screenshot', None)  # Screenshot path (if captured)
+                'screenshots': self.current_screenshots.copy()  # List of screenshot paths
             }
             # Add the incomplete session to the records list
             self.idle_records.append(record)
@@ -752,53 +873,75 @@ class IdleTimeTracker:
                 <tr>
                     <!-- Column header for session number -->
                     <th>Session</th>
+                    <!-- Column header for user -->
+                    <th>User</th>
                     <!-- Column header for start time -->
                     <th>Start Time</th>
                     <!-- Column header for end time -->
                     <th>End Time</th>
                     <!-- Column header for duration -->
                     <th>Duration</th>
-                    <!-- Column header for screenshot -->
-                    <th>Screenshot</th>
+                    <!-- Column header for screenshot count -->
+                    <th>Screenshots</th>
+                    <!-- Column header for preview -->
+                    <th>Preview</th>
                 </tr>
             </thead>
             <!-- Table body -->
             <tbody>
 """
             # Iterate through idle records in reverse order (most recent first)
-            for idx, record in enumerate(reversed(self.idle_records), 1):
+            for idx, record in enumerate(reversed(self.idle_records)):
+                # Get user from record
+                user = record.get('user', 'unknown')
                 # Format start time as HH:MM:SS
                 start_time = record['start'].strftime('%I:%M:%S %p')
                 # Format end time as HH:MM:SS
                 end_time = record['end'].strftime('%I:%M:%S %p')
                 # Format duration as HH:MM:SS
                 duration = self.format_duration(record['duration'])
-                # Calculate session number (reverse order)
-                session_num = len(self.idle_records) - idx + 1
+                # Calculate actual session number from original list (stable ID)
+                actual_idx = len(self.idle_records) - idx - 1
+                session_num = actual_idx + 1
                 
-                # Get screenshot path if available
-                screenshot_path = record.get('screenshot')
-                # Create screenshot HTML (thumbnail with click-to-enlarge)
-                if screenshot_path and os.path.exists(screenshot_path):
-                    # Screenshot exists - show thumbnail
-                    screenshot_html = f'''<a href="{screenshot_path}" target="_blank" title="Click to view full size">
-                        <img src="{screenshot_path}" style="max-width: 120px; max-height: 80px; border-radius: 4px; cursor: pointer; border: 1px solid #e2e8f0;" alt="Screenshot">
-                    </a>'''
+                # Get screenshots list (handle both old and new format)
+                screenshots = record.get('screenshots', [])
+                if not screenshots and 'screenshot' in record:
+                    # Old format - single screenshot
+                    screenshots = [record['screenshot']] if record['screenshot'] else []
+                
+                # Count screenshots
+                screenshot_count = len(screenshots)
+                
+                # Create screenshot preview HTML (first screenshot thumbnail)
+                if screenshot_count > 0 and os.path.exists(screenshots[0]):
+                    first_screenshot = screenshots[0]
+                    # Screenshot exists - show thumbnail with click to open gallery
+                    screenshot_html = f'''<img src="{first_screenshot}" style="max-width: 120px; max-height: 80px; border-radius: 4px; cursor: pointer; border: 1px solid #e2e8f0;" alt="Screenshot" onclick="openGallery({session_num})" title="Click to view all {screenshot_count} screenshots">'''
                 else:
                     # No screenshot - show placeholder
                     screenshot_html = '<span style="color: #a0aec0; font-size: 12px;">No screenshot</span>'
                 
-                # Add table row with session data
-                html_content += f"""                <tr>
+                # Create view gallery button if screenshots exist
+                gallery_button = ''
+                if screenshot_count > 0:
+                    gallery_button = f'<button onclick="openGallery({session_num})" style="background: #4CAF50; color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; font-size: 12px;">View All ({screenshot_count})</button>'
+                
+                # Add table row with session data (no data attribute needed - using embedded JS object)
+                html_content += f"""                <tr id="session-{session_num}">
                     <!-- Session number badge -->
                     <td><span class="badge">#{session_num}</span></td>
+                    <!-- User -->
+                    <td>{user}</td>
                     <!-- Start time -->
                     <td>{start_time}</td>
                     <!-- End time -->
                     <td>{end_time}</td>
                     <!-- Duration -->
                     <td>{duration}</td>
-                    <!-- Screenshot thumbnail -->
+                    <!-- Screenshot count with button -->
+                    <td style="text-align: center;">{screenshot_count} {gallery_button}</td>
+                    <!-- Screenshot preview thumbnail -->
                     <td style="text-align: center;">{screenshot_html}</td>
                 </tr>
 """
@@ -819,8 +962,100 @@ class IdleTimeTracker:
         </div>
 """
         
-        # Close table container, body, and html tags
+        # Close table container
         html_content += """    </div>
+    
+    <!-- Modal for screenshot gallery -->
+    <div id="galleryModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 1000; overflow: auto;">
+        <div style="position: relative; max-width: 1200px; margin: 20px auto; padding: 20px;">
+            <span onclick="closeGallery()" style="position: absolute; top: 10px; right: 30px; color: white; font-size: 40px; font-weight: bold; cursor: pointer; z-index: 1001;">&times;</span>
+            <h2 id="galleryTitle" style="color: white; margin-bottom: 20px;">Screenshot Gallery</h2>
+            <div id="galleryContent" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px;">
+                <!-- Screenshots will be loaded here -->
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // Session screenshot data embedded directly in JavaScript
+        const sessionScreenshots = {
+"""
+        
+        # Build JavaScript object with screenshot data for each session
+        for idx, record in enumerate(self.idle_records):
+            session_num = idx + 1
+            screenshots = record.get('screenshots', [])
+            if not screenshots and 'screenshot' in record:
+                screenshots = [record['screenshot']] if record['screenshot'] else []
+            
+            # Convert to JSON and add to JavaScript object
+            screenshots_json = json.dumps(screenshots)
+            html_content += f"            {session_num}: {screenshots_json},\n"
+        
+        html_content += """        };
+        
+        function openGallery(sessionNum) {
+            const modal = document.getElementById('galleryModal');
+            const content = document.getElementById('galleryContent');
+            const title = document.getElementById('galleryTitle');
+            
+            // Get screenshots from embedded data
+            const screenshots = sessionScreenshots[sessionNum] || [];
+            
+            // Clear previous content
+            content.innerHTML = '';
+            
+            // Set title
+            title.textContent = 'Session #' + sessionNum + ' - ' + (screenshots ? screenshots.length : 0) + ' Screenshots';
+            
+            // Add screenshots
+            if (screenshots && screenshots.length > 0) {
+                screenshots.forEach((screenshot, index) => {
+                    const imgContainer = document.createElement('div');
+                    imgContainer.style.cssText = 'background: white; padding: 10px; border-radius: 8px; text-align: center;';
+                    
+                    const img = document.createElement('img');
+                    img.src = screenshot;
+                    img.style.cssText = 'max-width: 100%; height: auto; border-radius: 4px; cursor: pointer;';
+                    img.onclick = function() { window.open(screenshot, '_blank'); };
+                    img.title = 'Click to open full size in new tab';
+                    
+                    const filename = screenshot.split('/').pop();
+                    const caption = document.createElement('p');
+                    caption.textContent = filename;
+                    caption.style.cssText = 'margin-top: 8px; font-size: 12px; color: #666;';
+                    
+                    imgContainer.appendChild(img);
+                    imgContainer.appendChild(caption);
+                    content.appendChild(imgContainer);
+                });
+            } else {
+                content.innerHTML = '<p style="color: white; text-align: center;">No screenshots available</p>';
+            }
+            
+            // Show modal
+            modal.style.display = 'block';
+        }
+        
+        function closeGallery() {
+            document.getElementById('galleryModal').style.display = 'none';
+        }
+        
+        // Close modal when clicking outside
+        window.onclick = function(event) {
+            const modal = document.getElementById('galleryModal');
+            if (event.target == modal) {
+                closeGallery();
+            }
+        }
+        
+        // Close modal with ESC key
+        document.addEventListener('keydown', function(event) {
+            if (event.key === 'Escape') {
+                closeGallery();
+            }
+        });
+    </script>
 </body>
 </html>"""
         
@@ -846,17 +1081,20 @@ if __name__ == "__main__":
     enable_screenshots = os.getenv('ENABLE_SCREENSHOTS', 'true').lower() in ('true', '1', 'yes')
     screenshot_format = os.getenv('SCREENSHOT_FORMAT', 'png')
     max_screenshots = int(os.getenv('MAX_SCREENSHOTS', '100'))
+    screenshot_interval = int(os.getenv('SCREENSHOT_INTERVAL', '20'))
     
     # Create tracker instance with custom parameters
     # check_interval: Check idle status every N seconds
     # idle_threshold: Consider system idle after N seconds of inactivity
     # enable_screenshots: Enable screenshot capture when idle
+    # screenshot_interval: Seconds between screenshots during idle
     tracker = IdleTimeTracker(
         check_interval=check_interval, 
         idle_threshold=idle_threshold,
         enable_screenshots=enable_screenshots,
         screenshot_format=screenshot_format,
-        max_screenshots=max_screenshots
+        max_screenshots=max_screenshots,
+        screenshot_interval=screenshot_interval
     )
     
     # Start monitoring indefinitely (until Ctrl+C)
