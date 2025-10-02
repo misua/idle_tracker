@@ -2,16 +2,16 @@
 
 A cross-platform Python application that monitors system idle time and generates a beautiful Hubstaff-style dashboard with productivity metrics and optional screenshot capture.
 
-## ✨ Features
+## Features
 
-- 🖥️ **Cross-platform** - Works on Windows and Linux
-- 📊 **Real-time Dashboard** - Beautiful HTML dashboard with auto-refresh
-- 📸 **Screenshot Capture** - Optional screenshot capture when idle sessions start
-- ⏱️ **Accurate Tracking** - Monitors keyboard and mouse activity
-- 🐳 **Docker Ready** - Fully containerized for microservice deployment
-- 🎨 **Modern UI** - Hubstaff-inspired design with metrics and charts
+- **Cross-platform** - Works on Windows and Linux
+- **Real-time Dashboard** - Beautiful HTML dashboard with auto-refresh
+- **Screenshot Capture** - Optional screenshot capture when idle sessions start
+- **Accurate Tracking** - Monitors keyboard and mouse activity
+- **Docker Ready** - Fully containerized for microservice deployment
+- **Modern UI** - Hubstaff-inspired design with metrics and charts
 
-## 🚀 Quick Start
+## Quick Start
 
 ### Prerequisites
 
@@ -50,7 +50,7 @@ docker-compose logs -f
 
 Access the dashboard at: `http://localhost:8080/idle_report.html`
 
-## 📚 Documentation
+## Documentation
 
 - **[Quick Start Guide](docs/QUICK_START.md)** - Get started in minutes
 - **[Docker Deployment](docs/DOCKER_DEPLOYMENT.md)** - Complete Docker guide
@@ -60,7 +60,7 @@ Access the dashboard at: `http://localhost:8080/idle_report.html`
 - **[Changes](docs/CHANGES.md)** - Version history
 - **[Screenshot Feature](docs/SCREENSHOT_FEATURE_COMPLETE.md)** - Screenshot documentation
 
-## 🐳 Docker Deployment
+## Docker Deployment
 
 ### Quick Deploy
 
@@ -89,16 +89,16 @@ docker run -d \
 | `SCREENSHOT_FORMAT` | `png` | Screenshot format (png/jpg) |
 | `MAX_SCREENSHOTS` | `100` | Maximum screenshots to keep |
 
-## 📊 Dashboard Preview
+## Dashboard Preview
 
 The dashboard includes:
-- ✅ **Active Time** - Total productive time with progress bar
-- ✅ **Idle Time** - Total idle time tracking
-- ✅ **Productivity Gauge** - Visual productivity percentage
-- ✅ **Idle Sessions** - Detailed session history table
-- ✅ **Screenshots** - Optional screenshot thumbnails (when enabled)
+- **Active Time** - Total productive time with progress bar
+- **Idle Time** - Total idle time tracking
+- **Productivity Gauge** - Visual productivity percentage
+- **Idle Sessions** - Detailed session history table
+- **Screenshots** - Optional screenshot thumbnails (when enabled)
 
-## 🛠️ Development
+## Development
 
 ### Project Structure
 
@@ -131,7 +131,7 @@ source idle-test/bin/activate
 pip install -r requirements.txt
 ```
 
-## 🔧 Configuration
+## Configuration
 
 Edit `idle_tracker.py` or use environment variables:
 
@@ -145,22 +145,22 @@ tracker = IdleTimeTracker(
 )
 ```
 
-## 📝 Requirements
+## Requirements
 
 - Python 3.10+
 - xprintidle (Linux)
 - mss >= 9.0.0
 - Pillow >= 10.0.0
 
-## 🤝 Contributing
+## Contributing
 
 Contributions are welcome! Please feel free to submit a Pull Request.
 
-## 📄 License
+## License
 
 This project is open source and available under the MIT License.
 
-## 🐛 Troubleshooting
+## Troubleshooting
 
 See [docs/DEBUGGING.md](docs/DEBUGGING.md) for detailed troubleshooting steps.
 
@@ -169,6 +169,6 @@ Common issues:
 - **Idle detection not working?** Install xprintidle on Linux
 - **Dashboard not updating?** Check file permissions and browser cache
 
-## 📞 Support
+## Support
 
 For issues and questions, please check the documentation in the `docs/` folder.
