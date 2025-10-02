@@ -50,15 +50,7 @@ docker-compose logs -f
 
 Access the dashboard at: `http://localhost:8080/idle_report.html`
 
-## Documentation
 
-- **[Quick Start Guide](docs/QUICK_START.md)** - Get started in minutes
-- **[Docker Deployment](docs/DOCKER_DEPLOYMENT.md)** - Complete Docker guide
-- **[Features](docs/FEATURES.md)** - Detailed feature list
-- **[Debugging Guide](docs/DEBUGGING.md)** - Troubleshooting help
-- **[Main README](docs/README_IDLE_TRACKER.md)** - Detailed documentation
-- **[Changes](docs/CHANGES.md)** - Version history
-- **[Screenshot Feature](docs/SCREENSHOT_FEATURE_COMPLETE.md)** - Screenshot documentation
 
 ## Docker Deployment
 
@@ -110,11 +102,6 @@ pythonic/
 ├── docker-compose.yml      # Docker Compose configuration
 ├── .dockerignore          # Docker build exclusions
 ├── .gitignore             # Git exclusions
-├── docs/                  # Documentation
-│   ├── QUICK_START.md
-│   ├── DOCKER_DEPLOYMENT.md
-│   ├── FEATURES.md
-│   └── ...
 └── screenshots/           # Screenshot storage (generated)
 ```
 
@@ -169,6 +156,6 @@ Common issues:
 - **Idle detection not working?** Install xprintidle on Linux
 - **Dashboard not updating?** Check file permissions and browser cache
 
-## Support
 
-For issues and questions, please check the documentation in the `docs/` folder.
+Plans:
+ planning to make this a multi user app
